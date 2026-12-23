@@ -1,0 +1,208 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from pydantic import BaseModel, ValidationError
+
+from mergerarb.schemas import (
+    CheckItem,
+    CheckRecord,
+    DealCard,
+    DocumentRef,
+    ForecastOutput,
+    ForecastRecord,
+    OutcomeProbabilities,
+)
+from tests import factories as f
+
+VALID_CASES: list[tuple[type[BaseModel], Callable[..., dict[str, Any]]]] = [
+    (DocumentRef, f.document),
+    (DealCard, f.deal_card),
+    (ForecastOutput, f.forecast_output),
+    (ForecastRecord, f.forecast_record),
+    (CheckRecord, f.check_record),
+]
+
+
+@pytest.mark.parametrize(("model", "payload"), VALID_CASES)
+def test_valid_payloads_parse(
+    model: type[BaseModel], payload: Callable[..., dict[str, Any]]
+) -> None:
+    model.model_validate(payload())
+
+
+@pytest.mark.parametrize(("model", "payload"), VALID_CASES)
+def test_records_round_trip_through_json(
+    model: type[BaseModel], payload: Callable[..., dict[str, Any]]
+) -> None:
+    original = model.model_validate(payload())
+    assert model.model_validate_json(original.model_dump_json()) == original
+
+
+def test_models_are_frozen_and_reject_unknown_fields() -> None:
+    card = DealCard.model_validate(f.deal_card())
+    with pytest.raises(ValidationError):
+        card.target_name = "Changed"  # type: ignore[misc]
+    with pytest.raises(ValidationError, match="Extra inputs"):
+        DealCard.model_validate(f.deal_card(rumor="maybe"))
+
+
+# --- Point-in-time rules -----------------------------------------------------------
+
+
+def test_naive_datetimes_are_rejected() -> None:
+    naive = datetime(2026, 11, 21, 12, 0)  # noqa: DTZ001 - deliberately naive
+    with pytest.raises(ValidationError, match="timezone"):
+        DocumentRef.model_validate(f.document(filed_at=naive))
+
+
+def test_document_cannot_be_received_before_it_was_filed() -> None:
+    with pytest.raises(ValidationError, match="received_at"):
+        DocumentRef.model_validate(f.document(received_at=f.FILED_AT - timedelta(seconds=1)))
+
+
+def test_visibility_uses_received_time_not_filed_time() -> None:
+    received = f.FILED_AT + timedelta(days=2)
+    doc = DocumentRef.model_validate(f.document(received_at=received))
+    assert not doc.visible_at(f.FILED_AT + timedelta(days=1))
+    assert doc.visible_at(received)
+
+
+def test_visibility_rejects_naive_as_of() -> None:
+    doc = DocumentRef.model_validate(f.document())
+    with pytest.raises(ValueError, match="timezone"):
+        doc.visible_at(datetime(2026, 12, 1, 12, 0))  # noqa: DTZ001 - deliberately naive
+
+
+# --- Deal card -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"cash_per_share": None},
+        {"exchange_ratio": "0.5"},
+        {"consideration": "stock"},
+        {"consideration": "mixed"},
+    ],
+)
+def test_deal_terms_must_match_consideration(overrides: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError, match="missing or extra"):
+        DealCard.model_validate(f.deal_card(**overrides))
+
+
+def test_stock_and_mixed_deals_parse_with_matching_terms() -> None:
+    DealCard.model_validate(
+        f.deal_card(consideration="stock", cash_per_share=None, exchange_ratio="0.75")
+    )
+    DealCard.model_validate(f.deal_card(consideration="mixed", exchange_ratio="0.25"))
+
+
+def test_outside_date_must_follow_announcement() -> None:
+    with pytest.raises(ValidationError, match="outside_date"):
+        DealCard.model_validate(f.deal_card(outside_date="2026-11-01"))
+
+
+def test_money_is_exact() -> None:
+    card = DealCard.model_validate(f.deal_card(cash_per_share="45.10"))
+    assert str(card.cash_per_share) == "45.10"
+
+
+# --- Forecast ------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("close", "terminate", "revise", "ok"),
+    [
+        (0.7, 0.2, 0.1, True),  # 0.7 + 0.2 + 0.1 is not exactly 1.0 in floating point
+        (1.0, 0.0, 0.0, True),
+        (0.8, 0.1, 0.05, False),
+        (0.6, 0.3, 0.3, False),
+    ],
+)
+def test_probabilities_must_sum_to_one(
+    close: float, terminate: float, revise: float, ok: bool
+) -> None:
+    payload = {"close": close, "terminate": terminate, "revise": revise}
+    if ok:
+        OutcomeProbabilities.model_validate(payload)
+    else:
+        with pytest.raises(ValidationError, match="sum to 1"):
+            OutcomeProbabilities.model_validate(payload)
+
+
+def test_claim_ids_must_be_unique() -> None:
+    with pytest.raises(ValidationError, match="unique"):
+        ForecastOutput.model_validate(f.forecast_output(claims=[f.claim("c1"), f.claim("c1")]))
+
+
+def test_forecast_needs_at_least_one_claim() -> None:
+    with pytest.raises(ValidationError, match="at least 1"):
+        ForecastOutput.model_validate(f.forecast_output(claims=[]))
+
+
+def test_forecast_cannot_cite_a_document_it_was_not_shown() -> None:
+    output = f.forecast_output(claims=[f.claim("c1", doc_label="never-shown")])
+    with pytest.raises(ValidationError, match="not shown"):
+        ForecastRecord.model_validate(f.forecast_record(output=output))
+
+
+def test_expected_close_cannot_precede_as_of() -> None:
+    output = f.forecast_output(expected_close="2026-11-30")
+    with pytest.raises(ValidationError, match="expected_close"):
+        ForecastRecord.model_validate(f.forecast_record(output=output))
+
+
+def test_run_cannot_finish_before_it_starts() -> None:
+    payload = f.forecast_record(finished_at=f.AS_OF - timedelta(seconds=1))
+    with pytest.raises(ValidationError, match="finished_at"):
+        ForecastRecord.model_validate(payload)
+
+
+def test_forecast_output_schema_is_exportable() -> None:
+    schema = ForecastOutput.model_json_schema()
+    assert set(schema["required"]) == {"probabilities", "expected_close", "claims", "rationale"}
+
+
+# --- Checker -------------------------------------------------------------------------
+
+
+def test_supported_verdict_needs_evidence() -> None:
+    with pytest.raises(ValidationError, match="needs evidence"):
+        CheckItem.model_validate({"claim_id": "c1", "verdict": "supported"})
+
+
+def test_not_found_verdict_cannot_carry_evidence() -> None:
+    payload = f.check_item("c1") | {"verdict": "not_found"}
+    with pytest.raises(ValidationError, match="cannot carry evidence"):
+        CheckItem.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    "selected",
+    [["c1"], ["c1", "c2", "c3"], ["c1", "c1", "c2"]],
+    ids=["extra-verdict", "missing-verdict", "duplicate-selection"],
+)
+def test_checker_returns_one_verdict_per_selected_claim(selected: list[str]) -> None:
+    with pytest.raises(ValidationError):
+        CheckRecord.model_validate(f.check_record(claims_selected=selected))
+
+
+def test_checker_cannot_cite_a_document_it_was_not_shown() -> None:
+    item = f.check_item("c1") | {"evidence_doc_id": f.doc_id("never-shown")}
+    output = {"items": [item, f.check_item("c2", "not_found")]}
+    with pytest.raises(ValidationError, match="not shown"):
+        CheckRecord.model_validate(f.check_record(output=output))
+
+
+def test_zero_check_budget_is_allowed() -> None:
+    record = CheckRecord.model_validate(f.check_record(claims_selected=[], output={"items": []}))
+    assert record.claims_selected == ()
+
+
+def test_as_of_is_timezone_aware_after_parsing() -> None:
+    record = ForecastRecord.model_validate(f.forecast_record(as_of="2026-12-01T21:30:00Z"))
+    assert record.as_of == datetime(2026, 12, 1, 21, 30, tzinfo=UTC)
