@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Personal Claude Code notes
+CLAUDE.local.md
+
 # Local data: snapshots and run records stay out of the repo
 data/
 *.duckdb

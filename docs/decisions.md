@@ -1,0 +1,69 @@
+# Design decisions
+
+Each entry gives the choice, the reason and what it costs. Entries marked *planned* are not built yet.
+
+## Project
+
+### Cash mergers, paper traded
+Deals have a known price, a public paper trail and a clear outcome, so forecasts can be scored. Cash deals need no short position in the acquirer, which keeps execution simple.
+**Cost:** few deals fail, so results on failures will rest on small numbers.
+
+### Judge forecasts on calibration, not profit
+A few months of paper profit says little about skill. Forecasts will be compared with the odds implied by the market price and with a simple baseline model. *Planned.*
+**Cost:** a less eye-catching headline than a return figure.
+
+### Two agents in the live system
+A forecaster estimates the odds, and a checker verifies the facts behind them. More agents are added only if evaluation shows they help. *Planned.*
+
+### Models never touch orders
+Plain code turns a forecast into a position and applies the limits, so the risk rules can be tested and cannot be talked around. *Planned.*
+
+## Data
+
+### Visibility uses received time, not filed time
+A replay must show only what this system could have known. A document filed at 4:05pm but downloaded at 6:00pm was not available at 5:00pm.
+**Cost:** history can't be backfilled as if it had been collected live.
+
+### Documents are identified by a hash of their content
+A corrupted copy of a filing keeps its accession number but gets a new hash, so every record shows which version an agent read. One accession number can also cover several files, and price data has none.
+**Cost:** IDs are unreadable, so records also carry the form type and source URL.
+
+### Timezones are required everywhere
+A naive timestamp can shift a filing by hours and leak the future into a replay without raising an error. Ruff's DTZ rules check the code, and Pydantic's `AwareDatetime` checks the data.
+
+### Money is `Decimal`
+Merger spreads can be a few cents on a $45 price, and floats can't store most decimal fractions exactly.
+
+## Schemas
+
+### Agent outputs are separate from run records
+A model returns only its odds, claims and rationale. The harness records the as-of time, model name, prompt version, documents seen and token counts. A model therefore can't set its own date, and a claim citing a document it wasn't shown is rejected.
+
+### Every claim carries an exact quote
+Claims are the link between the pieces: the checker verifies them and the experiment corrupts the facts behind them. Checking that each quote really appears in the cited document is *planned* with the snapshot store.
+
+### Three outcomes: close, terminate, revise
+A price bump or renegotiation is neither a clean close nor a failure.
+**Cost:** revised deals are uncommon, so that probability will be hard to score.
+
+### Odds that don't sum to 1 are rejected, not rescaled
+Rescaling would hide how often a model gets it wrong.
+**Cost:** an occasional retry.
+
+### Checker verdicts need evidence
+Every verdict except `not_found` must cite a document and a quote. A checking budget of zero is allowed because the experiment needs a no-checking setting.
+
+### Unknown fields are errors
+Pydantic ignores unknown fields by default. A misspelled `target_termination_fee` would vanish, and the deal card would wrongly say there is no fee.
+
+### Labels forgive formatting but not meaning
+"Financing" and "shareholder vote" are accepted as `financing` and `shareholder_vote`. "Funding" is rejected, because guessing what a model meant would hide mistakes. Each cleanup is logged.
+This replaced an earlier rule that required an exact match, which would have spent retries on capital letters.
+
+## Tooling
+
+### uv with a committed lockfile
+Local runs, CI and fresh clones all install the same versions. CI uses `--locked`, so it fails on a stale lockfile instead of testing versions nobody committed.
+
+### Strict type checks, lint and tests on every push
+Mistakes are caught before they reach the trading code.
