@@ -38,6 +38,10 @@ Deal dates such as the announcement have no time, but `as_of` does. 8pm in New Y
 ### Money is `Decimal`
 Merger spreads can be a few cents on a $45 price, and floats can't store most decimal fractions exactly.
 
+### Float amounts are rejected, not converted
+Pydantic turns a float into a `Decimal` without complaint, which hides any rounding that already happened. Prices, fees and exchange ratios must arrive as strings, integers or `Decimal`.
+**Cost:** deal cards in JSON must quote decimal amounts, as in `"45.10"`.
+
 ## Schemas
 
 ### Agent outputs are separate from run records

@@ -22,12 +22,29 @@ from enum import StrEnum
 from typing import Annotated, Self
 from zoneinfo import ZoneInfo
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 
 logger = logging.getLogger(__name__)
 
 PROBABILITY_TOLERANCE = 1e-6
 EASTERN = ZoneInfo("America/New_York")
+
+
+def _reject_float(value: object) -> object:
+    """Runs before Pydantic converts the value, while a float is still visible."""
+    if isinstance(value, float):
+        raise ValueError('write the amount as a string such as "45.10", not a float')
+    return value
+
+
+ExactDecimal = Annotated[Decimal, BeforeValidator(_reject_float)]
 
 DocId = Annotated[str, Field(pattern=r"^sha256:[0-9a-f]{64}$")]
 """Content hash of a stored document, so every run points to exact bytes."""
@@ -40,9 +57,9 @@ ClaimId = Annotated[str, Field(min_length=1, max_length=16)]
 Quote = Annotated[str, Field(min_length=12, max_length=1000)]
 ShortText = Annotated[str, Field(min_length=1, max_length=200)]
 Probability = Annotated[float, Field(ge=0.0, le=1.0)]
-PositiveMoney = Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=4)]
-NonNegativeMoney = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=4)]
-ExchangeRatio = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=6)]
+PositiveMoney = Annotated[ExactDecimal, Field(gt=0, max_digits=14, decimal_places=4)]
+NonNegativeMoney = Annotated[ExactDecimal, Field(ge=0, max_digits=14, decimal_places=4)]
+ExchangeRatio = Annotated[ExactDecimal, Field(gt=0, max_digits=12, decimal_places=6)]
 TokenCount = Annotated[int, Field(ge=0)]
 
 

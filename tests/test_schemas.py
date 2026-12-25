@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -160,6 +161,23 @@ def test_card_is_allowed_from_midnight_eastern_on_announcement_day() -> None:
 def test_money_is_exact() -> None:
     card = DealCard.model_validate(f.deal_card(cash_per_share="45.10"))
     assert str(card.cash_per_share) == "45.10"
+
+
+@pytest.mark.parametrize(
+    ("consideration", "field"),
+    [
+        ("cash", "cash_per_share"),
+        ("cash", "target_termination_fee"),
+        ("cash", "reverse_termination_fee"),
+        ("mixed", "exchange_ratio"),
+    ],
+)
+def test_float_amounts_are_rejected(consideration: str, field: str) -> None:
+    payload = f.deal_card(consideration=consideration, **{field: 0.5})
+    with pytest.raises(ValidationError, match="not a float"):
+        DealCard.model_validate(payload)
+    with pytest.raises(ValidationError, match="not a float"):
+        DealCard.model_validate_json(json.dumps(payload, default=str))
 
 
 # --- Forecast ------------------------------------------------------------------------
