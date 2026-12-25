@@ -15,12 +15,15 @@ datetimes. Money is Decimal, never float.
 
 from __future__ import annotations
 
+import logging
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+
+logger = logging.getLogger(__name__)
 
 PROBABILITY_TOLERANCE = 1e-6
 
@@ -45,7 +48,27 @@ class _Frozen(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
 
-class FactType(StrEnum):
+class _Label(StrEnum):
+    """A fixed list of labels that forgives formatting but not meaning.
+
+    "Financing" and "shareholder vote" are accepted as financing and
+    shareholder_vote. A different word, such as "funding", is still rejected.
+    """
+
+    @classmethod
+    def _missing_(cls, value: object) -> Self | None:
+        """Called by Python only when value is not an exact match."""
+        if not isinstance(value, str):
+            return None
+        cleaned = "_".join(value.lower().replace("-", " ").replace("_", " ").split())
+        for member in cls:
+            if member.value == cleaned:
+                logger.info("normalized %s label %r to %r", cls.__name__, value, cleaned)
+                return member
+        return None
+
+
+class FactType(_Label):
     PRICE_TERMS = "price_terms"
     FINANCING = "financing"
     ANTITRUST = "antitrust"
@@ -57,19 +80,19 @@ class FactType(StrEnum):
     OTHER = "other"
 
 
-class Consideration(StrEnum):
+class Consideration(_Label):
     CASH = "cash"
     STOCK = "stock"
     MIXED = "mixed"
 
 
-class ApprovalStatus(StrEnum):
+class ApprovalStatus(_Label):
     PENDING = "pending"
     CLEARED = "cleared"
     CHALLENGED = "challenged"
 
 
-class Verdict(StrEnum):
+class Verdict(_Label):
     SUPPORTED = "supported"
     CONTRADICTED = "contradicted"
     OUTDATED = "outdated"

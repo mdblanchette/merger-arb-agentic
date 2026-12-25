@@ -10,8 +10,10 @@ from pydantic import BaseModel, ValidationError
 from mergerarb.schemas import (
     CheckItem,
     CheckRecord,
+    Claim,
     DealCard,
     DocumentRef,
+    FactType,
     ForecastOutput,
     ForecastRecord,
     OutcomeProbabilities,
@@ -48,6 +50,39 @@ def test_models_are_frozen_and_reject_unknown_fields() -> None:
         card.target_name = "Changed"  # type: ignore[misc]
     with pytest.raises(ValidationError, match="Extra inputs"):
         DealCard.model_validate(f.deal_card(rumor="maybe"))
+
+
+# --- Labels: forgive formatting, reject meaning --------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("financing", FactType.FINANCING),
+        ("Financing", FactType.FINANCING),
+        (" FINANCING ", FactType.FINANCING),
+        ("Shareholder Vote", FactType.SHAREHOLDER_VOTE),
+        ("shareholder-vote", FactType.SHAREHOLDER_VOTE),
+    ],
+)
+def test_label_formatting_is_forgiven(raw: str, expected: FactType) -> None:
+    claim = Claim.model_validate(f.claim() | {"fact_type": raw})
+    assert claim.fact_type is expected
+    assert claim.model_dump(mode="json")["fact_type"] == expected.value
+
+
+@pytest.mark.parametrize("raw", ["funding", "debt financing", "", 3, None])
+def test_different_words_are_still_rejected(raw: object) -> None:
+    with pytest.raises(ValidationError, match="fact_type"):
+        Claim.model_validate(f.claim() | {"fact_type": raw})
+
+
+def test_only_changed_labels_are_logged(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level("INFO", logger="mergerarb.schemas"):
+        Claim.model_validate(f.claim())
+        assert caplog.records == []
+        Claim.model_validate(f.claim() | {"fact_type": "Financing"})
+    assert "normalized FactType label 'Financing' to 'financing'" in caplog.text
 
 
 # --- Point-in-time rules -----------------------------------------------------------
