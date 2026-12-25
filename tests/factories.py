@@ -63,7 +63,7 @@ def claim(claim_id: str = "c1", doc_label: str = "merger-agreement") -> dict[str
 
 def forecast_output(**overrides: Any) -> dict[str, Any]:
     payload: dict[str, Any] = {
-        "probabilities": {"close": 0.86, "terminate": 0.09, "revise": 0.05},
+        "probabilities": {"close": 0.86, "terminate": 0.14},
         "expected_close": "2027-03-31",
         "claims": [claim("c1"), claim("c2")],
         "rationale": "Financing is committed and only routine approvals remain.",

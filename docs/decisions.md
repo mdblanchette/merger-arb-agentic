@@ -50,9 +50,10 @@ A model returns only its odds, claims and rationale. The harness records the as-
 ### Every claim carries an exact quote
 Claims are the link between the pieces: the checker verifies them and the experiment corrupts the facts behind them. Checking that each quote really appears in the cited document is *planned* with the snapshot store.
 
-### Three outcomes: close, terminate, revise
-A price bump or renegotiation is neither a clean close nor a failure.
-**Cost:** revised deals are uncommon, so that probability will be hard to score.
+### Two outcomes: close, terminate
+Every deal ends one way or the other, so the outcomes never overlap, and they match the close-or-break odds implied by the market price. A deal that closes on changed terms counts as closed.
+This replaced three outcomes (close, terminate, revise). A revised deal still goes on to close or terminate, so its odds were ambiguous. Raised and cut bids also shared one bucket despite opposite payoffs.
+**Cost:** the odds don't show a likely price change. It appears only in the claims and rationale.
 
 ### Odds that don't sum to 1 are rejected, not rescaled
 Rescaling would hide how often a model gets it wrong.

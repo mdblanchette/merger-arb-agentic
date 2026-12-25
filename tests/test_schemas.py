@@ -184,23 +184,29 @@ def test_float_amounts_are_rejected(consideration: str, field: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("close", "terminate", "revise", "ok"),
+    ("close", "terminate", "ok"),
     [
-        (0.7, 0.2, 0.1, True),  # 0.7 + 0.2 + 0.1 is not exactly 1.0 in floating point
-        (1.0, 0.0, 0.0, True),
-        (0.8, 0.1, 0.05, False),
-        (0.6, 0.3, 0.3, False),
+        (0.86, 0.14, True),
+        (1.0, 0.0, True),
+        (0.86, 0.1400005, True),  # just inside the rounding tolerance
+        (0.86, 0.1401, False),  # just outside it
+        (0.8, 0.1, False),
+        (0.7, 0.4, False),
     ],
 )
-def test_probabilities_must_sum_to_one(
-    close: float, terminate: float, revise: float, ok: bool
-) -> None:
-    payload = {"close": close, "terminate": terminate, "revise": revise}
+def test_probabilities_must_sum_to_one(close: float, terminate: float, ok: bool) -> None:
+    payload = {"close": close, "terminate": terminate}
     if ok:
         OutcomeProbabilities.model_validate(payload)
     else:
         with pytest.raises(ValidationError, match="sum to 1"):
             OutcomeProbabilities.model_validate(payload)
+
+
+def test_probabilities_must_be_between_zero_and_one() -> None:
+    """These sum to 1, so only the range check can reject them."""
+    with pytest.raises(ValidationError, match="less than or equal to 1"):
+        OutcomeProbabilities.model_validate({"close": 1.2, "terminate": -0.2})
 
 
 def test_claim_ids_must_be_unique() -> None:

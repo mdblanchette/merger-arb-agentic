@@ -210,13 +210,17 @@ class Claim(_Frozen):
 
 
 class OutcomeProbabilities(_Frozen):
+    """How the deal ends: it either closes or terminates.
+
+    A deal that closes on changed terms counts as closed.
+    """
+
     close: Probability
     terminate: Probability
-    revise: Probability
 
     @model_validator(mode="after")
     def _sums_to_one(self) -> Self:
-        total = self.close + self.terminate + self.revise
+        total = self.close + self.terminate
         if abs(total - 1.0) > PROBABILITY_TOLERANCE:
             raise ValueError(f"probabilities must sum to 1, got {total:.6f}")
         return self
