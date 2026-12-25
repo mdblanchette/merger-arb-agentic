@@ -141,6 +141,11 @@ def test_outside_date_must_follow_announcement() -> None:
         DealCard.model_validate(f.deal_card(outside_date="2026-11-01"))
 
 
+def test_card_cannot_predate_the_announcement() -> None:
+    with pytest.raises(ValidationError, match="before the deal was announced"):
+        DealCard.model_validate(f.deal_card(as_of="2026-11-19T12:00:00-05:00"))
+
+
 def test_money_is_exact() -> None:
     card = DealCard.model_validate(f.deal_card(cash_per_share="45.10"))
     assert str(card.cash_per_share) == "45.10"
