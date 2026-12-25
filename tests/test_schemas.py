@@ -146,6 +146,17 @@ def test_card_cannot_predate_the_announcement() -> None:
         DealCard.model_validate(f.deal_card(as_of="2026-11-19T12:00:00-05:00"))
 
 
+@pytest.mark.parametrize("as_of", ["2026-11-19T20:00:00-05:00", "2026-11-20T01:00:00Z"])
+def test_announcement_check_uses_the_eastern_date(as_of: str) -> None:
+    """Both are 8pm in New York the evening before, so both are too early."""
+    with pytest.raises(ValidationError, match="before the deal was announced"):
+        DealCard.model_validate(f.deal_card(as_of=as_of))
+
+
+def test_card_is_allowed_from_midnight_eastern_on_announcement_day() -> None:
+    DealCard.model_validate(f.deal_card(as_of="2026-11-20T05:00:00Z"))
+
+
 def test_money_is_exact() -> None:
     card = DealCard.model_validate(f.deal_card(cash_per_share="45.10"))
     assert str(card.cash_per_share) == "45.10"
@@ -194,6 +205,13 @@ def test_expected_close_cannot_precede_as_of() -> None:
     output = f.forecast_output(expected_close="2026-11-30")
     with pytest.raises(ValidationError, match="expected_close"):
         ForecastRecord.model_validate(f.forecast_record(output=output))
+
+
+def test_expected_close_check_uses_the_eastern_date() -> None:
+    """1am UTC on December 2 is still December 1 in New York."""
+    output = f.forecast_output(expected_close="2026-12-01")
+    payload = f.forecast_record(output=output, as_of="2026-12-02T01:00:00Z")
+    ForecastRecord.model_validate(payload)
 
 
 def test_run_cannot_finish_before_it_starts() -> None:

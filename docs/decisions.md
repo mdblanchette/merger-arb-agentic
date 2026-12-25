@@ -31,6 +31,10 @@ A corrupted copy of a filing keeps its accession number but gets a new hash, so 
 ### Timezones are required everywhere
 A naive timestamp can shift a filing by hours and leak the future into a replay without raising an error. Ruff's DTZ rules check the code, and Pydantic's `AwareDatetime` checks the data.
 
+### Calendar dates are compared in US Eastern
+Deal dates such as the announcement have no time, but `as_of` does. 8pm in New York is already the next day in UTC, so the same moment could pass or fail a check depending on how it was written. `as_of` is converted to New York time before its date is used.
+**Cost:** a deal that follows another country's calendar would need its own timezone.
+
 ### Money is `Decimal`
 Merger spreads can be a few cents on a $45 price, and floats can't store most decimal fractions exactly.
 

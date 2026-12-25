@@ -20,12 +20,14 @@ from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Self
+from zoneinfo import ZoneInfo
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 logger = logging.getLogger(__name__)
 
 PROBABILITY_TOLERANCE = 1e-6
+EASTERN = ZoneInfo("America/New_York")
 
 DocId = Annotated[str, Field(pattern=r"^sha256:[0-9a-f]{64}$")]
 """Content hash of a stored document, so every run points to exact bytes."""
@@ -42,6 +44,11 @@ PositiveMoney = Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=4)]
 NonNegativeMoney = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=4)]
 ExchangeRatio = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=6)]
 TokenCount = Annotated[int, Field(ge=0)]
+
+
+def _eastern_date(moment: datetime) -> date:
+    """The calendar date in New York, the clock that US deal dates follow."""
+    return moment.astimezone(EASTERN).date()
 
 
 class _Frozen(BaseModel):
@@ -167,7 +174,7 @@ class DealCard(_Frozen):
             raise ValueError(f"{self.consideration} deal: exchange_ratio is missing or extra")
         if self.outside_date <= self.announced_on:
             raise ValueError("outside_date must be after announced_on")
-        if self.as_of.date() < self.announced_on:
+        if _eastern_date(self.as_of) < self.announced_on:
             raise ValueError("as_of cannot be before the deal was announced")
         return self
 
@@ -289,7 +296,7 @@ class ForecastRecord(_RunRecord):
         if unseen:
             raise ValueError(f"claims cite documents the agent was not shown: {unseen}")
         expected = self.output.expected_close
-        if expected is not None and expected < self.as_of.date():
+        if expected is not None and expected < _eastern_date(self.as_of):
             raise ValueError("expected_close cannot be before as_of")
         return self
 
