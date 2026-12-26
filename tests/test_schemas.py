@@ -54,6 +54,36 @@ def test_models_are_frozen_and_reject_unknown_fields() -> None:
         DealCard.model_validate(f.deal_card(rumor="maybe"))
 
 
+# --- Identifiers ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("doc_id", "sha256:abc123"),  # hash too short
+        ("doc_id", "a" * 64),  # no sha256: prefix
+        ("accession_number", "0001193125-2026-123456"),  # four-digit year
+    ],
+)
+def test_malformed_document_identifiers_are_rejected(field: str, value: str) -> None:
+    with pytest.raises(ValidationError, match="should match pattern"):
+        DocumentRef.model_validate(f.document(**{field: value}))
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("deal_id", "Acme Globex"),
+        ("target_cik", "123456"),  # leading zeros missing
+        ("acquirer_cik", "123456"),
+        ("target_ticker", "acme"),
+    ],
+)
+def test_malformed_deal_identifiers_are_rejected(field: str, value: str) -> None:
+    with pytest.raises(ValidationError, match="should match pattern"):
+        DealCard.model_validate(f.deal_card(**{field: value}))
+
+
 # --- Labels: forgive formatting, reject meaning --------------------------------------
 
 
@@ -99,6 +129,10 @@ def test_naive_datetimes_are_rejected() -> None:
 def test_document_cannot_be_received_before_it_was_filed() -> None:
     with pytest.raises(ValidationError, match="received_at"):
         DocumentRef.model_validate(f.document(received_at=f.FILED_AT - timedelta(seconds=1)))
+
+
+def test_document_can_be_received_the_moment_it_is_filed() -> None:
+    DocumentRef.model_validate(f.document(received_at=f.FILED_AT))
 
 
 def test_visibility_uses_received_time_not_filed_time() -> None:
@@ -157,6 +191,36 @@ def test_announcement_check_uses_the_eastern_date(as_of: str) -> None:
 
 def test_card_is_allowed_from_midnight_eastern_on_announcement_day() -> None:
     DealCard.model_validate(f.deal_card(as_of="2026-11-20T05:00:00Z"))
+
+
+def test_card_needs_at_least_one_source() -> None:
+    with pytest.raises(ValidationError, match="at least 1"):
+        DealCard.model_validate(f.deal_card(sources=[]))
+
+
+def test_card_is_unverified_unless_stated() -> None:
+    payload = f.deal_card()
+    del payload["human_verified"]
+    assert DealCard.model_validate(payload).human_verified is False
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"cash_per_share": "0"}, "greater than 0"),
+        ({"consideration": "mixed", "exchange_ratio": "0"}, "greater than 0"),
+        ({"target_termination_fee": "-1"}, "greater than or equal to 0"),
+        ({"reverse_termination_fee": "-1"}, "greater than or equal to 0"),
+        ({"cash_per_share": "45.12345"}, "no more than 4 decimal places"),
+    ],
+)
+def test_amounts_must_be_in_range(overrides: dict[str, Any], message: str) -> None:
+    with pytest.raises(ValidationError, match=message):
+        DealCard.model_validate(f.deal_card(**overrides))
+
+
+def test_termination_fee_can_be_zero() -> None:
+    DealCard.model_validate(f.deal_card(target_termination_fee="0"))
 
 
 def test_money_is_exact() -> None:
