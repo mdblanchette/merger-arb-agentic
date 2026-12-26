@@ -48,7 +48,7 @@ def test_records_round_trip_through_json(
 
 def test_models_are_frozen_and_reject_unknown_fields() -> None:
     card = DealCard.model_validate(f.deal_card())
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError, match="frozen"):
         card.target_name = "Changed"  # type: ignore[misc]
     with pytest.raises(ValidationError, match="Extra inputs"):
         DealCard.model_validate(f.deal_card(rumor="maybe"))
@@ -396,12 +396,16 @@ def test_not_found_verdict_cannot_carry_evidence() -> None:
 
 
 @pytest.mark.parametrize(
-    "selected",
-    [["c1"], ["c1", "c2", "c3"], ["c1", "c1", "c2"]],
+    ("selected", "message"),
+    [
+        (["c1"], r"extra=\['c2'\]"),
+        (["c1", "c2", "c3"], r"missing=\['c3'\]"),
+        (["c1", "c1", "c2"], "duplicates"),
+    ],
     ids=["extra-verdict", "missing-verdict", "duplicate-selection"],
 )
-def test_checker_returns_one_verdict_per_selected_claim(selected: list[str]) -> None:
-    with pytest.raises(ValidationError):
+def test_checker_returns_one_verdict_per_selected_claim(selected: list[str], message: str) -> None:
+    with pytest.raises(ValidationError, match=message):
         CheckRecord.model_validate(f.check_record(claims_selected=selected))
 
 
