@@ -10,6 +10,7 @@ from pydantic import BaseModel, ValidationError
 
 from mergerarb.schemas import (
     CheckItem,
+    CheckOutput,
     CheckRecord,
     Claim,
     DealCard,
@@ -220,6 +221,19 @@ def test_surrounding_whitespace_is_stripped() -> None:
     assert (claim.claim_id, claim.quote) == ("c1", f.QUOTE)
 
 
+def test_quote_needs_at_least_twelve_characters() -> None:
+    Claim.model_validate(f.claim() | {"quote": "x" * 12})
+    with pytest.raises(ValidationError, match="at least 12"):
+        Claim.model_validate(f.claim() | {"quote": "x" * 11})
+
+
+def test_forecast_allows_at_most_forty_claims() -> None:
+    claims = [f.claim(f"c{n}") for n in range(41)]
+    ForecastOutput.model_validate(f.forecast_output(claims=claims[:40]))
+    with pytest.raises(ValidationError, match="at most 40"):
+        ForecastOutput.model_validate(f.forecast_output(claims=claims))
+
+
 def test_claim_ids_must_be_unique() -> None:
     with pytest.raises(ValidationError, match="unique"):
         ForecastOutput.model_validate(f.forecast_output(claims=[f.claim("c1"), f.claim("c1")]))
@@ -265,6 +279,21 @@ def test_run_cannot_be_dated_after_it_started() -> None:
         ForecastRecord.model_validate(f.forecast_record(as_of=f.AS_OF + timedelta(seconds=1)))
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("condition", "Corrupt Financing"),
+        ("temperature", -0.1),
+        ("temperature", 2.1),
+        ("input_tokens", -1),
+        ("output_tokens", -1),
+    ],
+)
+def test_run_settings_must_be_in_range(field: str, value: object) -> None:
+    with pytest.raises(ValidationError, match=field):
+        ForecastRecord.model_validate(f.forecast_record(**{field: value}))
+
+
 def test_run_cannot_finish_before_it_starts() -> None:
     payload = f.forecast_record(finished_at=f.AS_OF - timedelta(seconds=1))
     with pytest.raises(ValidationError, match="finished_at"):
@@ -282,6 +311,18 @@ def test_forecast_output_schema_is_exportable() -> None:
 def test_supported_verdict_needs_evidence() -> None:
     with pytest.raises(ValidationError, match="needs evidence"):
         CheckItem.model_validate({"claim_id": "c1", "verdict": "supported"})
+
+
+@pytest.mark.parametrize("missing", ["evidence_doc_id", "evidence_quote"])
+def test_evidence_needs_both_document_and_quote(missing: str) -> None:
+    with pytest.raises(ValidationError, match="needs evidence"):
+        CheckItem.model_validate(f.check_item("c1") | {missing: None})
+
+
+def test_claim_cannot_have_two_verdicts() -> None:
+    items = [f.check_item("c1"), f.check_item("c1", "not_found")]
+    with pytest.raises(ValidationError, match="only one verdict"):
+        CheckOutput.model_validate({"items": items})
 
 
 def test_not_found_verdict_cannot_carry_evidence() -> None:
