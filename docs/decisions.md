@@ -105,6 +105,9 @@ Only spacing and line breaks are ignored. A quote must also start and end on who
 ### Saving the same text twice keeps the first record
 The first time a document was received is when it became known.
 
+### Prices are stored as documents
+A price file gets a content hash and a `received_at` like any filing, so one visibility rule covers everything. Tools return the latest file received.
+
 ## Tooling
 
 ### uv with a committed lockfile

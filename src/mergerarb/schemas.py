@@ -196,6 +196,37 @@ class DealCard(_Frozen):
         return self
 
 
+# --- Tools: what a model may ask for, and what it gets back -------------------------
+
+
+class NoArguments(_Frozen):
+    """For tools that take none. A model that passes as_of gets an error."""
+
+
+class ReadSectionArguments(_Frozen):
+    doc_id: DocId
+    section: Annotated[int, Field(ge=1)] = 1
+
+
+class DocumentSection(_Frozen):
+    doc_id: DocId
+    section: int
+    total_sections: int
+    text: str
+
+
+class PricePoint(_Frozen):
+    on: date
+    close: PositiveMoney
+
+
+class PriceHistory(_Frozen):
+    """Closing prices from the latest price file received."""
+
+    doc_id: DocId
+    prices: Annotated[tuple[PricePoint, ...], Field(min_length=1)]
+
+
 # --- Forecaster ---------------------------------------------------------------------
 
 
