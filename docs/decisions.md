@@ -13,7 +13,7 @@ A few months of paper profit says little about skill. Forecasts will be compared
 **Cost:** a less eye-catching headline than a return figure.
 
 ### Two agents in the live system
-A forecaster estimates the odds, and a checker verifies the facts behind them. More agents are added only if evaluation shows they help. *Planned.*
+A forecaster estimates the odds, and a checker verifies the facts behind them. More agents are added only if evaluation shows they help. Both run today with fake models; real ones are *planned*.
 
 ### Models never touch orders
 Plain code turns a forecast into a position and applies the limits, so the risk rules can be tested and cannot be talked around. *Planned.*
@@ -107,6 +107,33 @@ The first time a document was received is when it became known.
 
 ### Prices are stored as documents
 A price file gets a content hash and a `received_at` like any filing, so one visibility rule covers everything. Tools return the latest file received.
+
+## Running a deal
+
+### The harness fixes the deal and the date
+Tools are created for one deal at one moment and have no argument for either, so a model that tries to ask about another date gets an error.
+
+### The model asks, the harness acts
+On each turn a model either requests one tool or answers. The harness runs the tool, logs what was opened and stops the agent after a set number of turns. The interface isn't tied to a provider, so a real model needs only a small wrapper.
+
+### `documents_seen` means opened, not listed
+A claim may cite only a document whose contents the agent received. The experiment also needs this to tell "never read it" from "read it and missed it".
+
+### Only hand-checked deal cards can be used
+A run stops before calling a model if the card isn't marked `human_verified`, since every forecast depends on it.
+
+### A bad answer stops the run
+Invalid JSON, invented quotes and unseen documents raise an error, and nothing is saved. Retrying, and keeping a record of failed answers, are *planned* for when a real model is used.
+
+### Claims are checked in the order listed
+With a budget of three, the first three claims are checked. This is a placeholder: which claims to check is something the experiment should compare.
+
+### A budget of zero still saves a record
+No model is called, and the model name is recorded as `not-called`. The empty record shows that skipping the check was a choice, not a crash.
+
+### Fake models use the same path as real ones
+They follow a script but go through the same tools, checks and records, so the tests cover the code a real model will use.
+**Cost:** they say nothing about how good a real model's forecasts will be.
 
 ## Tooling
 
