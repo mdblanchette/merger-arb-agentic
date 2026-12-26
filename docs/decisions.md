@@ -55,7 +55,7 @@ A model returns only its odds, claims and rationale. The harness records the as-
 `condition` has no default. If it fell back to `clean`, a corrupted run with a forgotten label would join the clean baseline unnoticed.
 
 ### Every claim carries an exact quote
-Claims are the link between the pieces: the checker verifies them and the experiment corrupts the facts behind them. Checking that each quote really appears in the cited document is *planned* with the snapshot store.
+Claims are the link between the pieces: the checker verifies them and the experiment corrupts the facts behind them. The store checks that each quote really appears in the cited document.
 
 ### Two outcomes: close, terminate
 Every deal ends one way or the other, so the outcomes never overlap, and they match the close-or-break odds implied by the market price. A deal that closes on changed terms counts as closed.
@@ -82,6 +82,28 @@ Spaces at the start and end of any text field are removed first, so a blank quot
 ### Labels forgive formatting but not meaning
 "Financing" and "shareholder vote" are accepted as `financing` and `shareholder_vote`. "Funding" is rejected, because guessing what a model meant would hide mistakes. Each cleanup is logged.
 This replaced an earlier rule that required an exact match, which would have spent retries on capital letters.
+
+## Snapshot store
+
+### One SQLite file
+SQLite is a database in a single file, built into Python, with no server to run. It gives safe writes, and it can enforce rules itself.
+**Cost:** one writer at a time, which is enough for this project.
+
+### The database refuses updates and deletes
+Triggers block both on every table, so a record can't be changed even by a bug elsewhere in the code. A corrected deal card is a new card with a later `as_of`, and a replay gets the latest card dated at or before its own `as_of`.
+
+### Checks between records run when a record is saved
+A record can only check what it contains. The store holds the documents, cards and runs, so it is where a card's sources are checked against its date, a claim's quote against the document, and a check against its forecast. Nothing can be saved without passing.
+
+### A hidden document looks like a missing one
+Asking for a document that hasn't been received yet gives the same error as one that doesn't exist. A different message would reveal that something is coming.
+
+### Quotes must match word for word
+Only spacing and line breaks are ignored. A quote must also start and end on whole words and numbers, or "committed" would match inside "uncommitted" and "$45" inside "$45.10".
+**Cost:** a quote with a changed capital letter or curly quotation mark is rejected.
+
+### Saving the same text twice keeps the first record
+The first time a document was received is when it became known.
 
 ## Tooling
 
