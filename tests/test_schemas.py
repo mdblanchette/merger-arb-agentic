@@ -245,7 +245,10 @@ def test_expected_close_cannot_precede_as_of() -> None:
 def test_expected_close_check_uses_the_eastern_date() -> None:
     """1am UTC on December 2 is still December 1 in New York."""
     output = f.forecast_output(expected_close="2026-12-01")
-    payload = f.forecast_record(output=output, as_of="2026-12-02T01:00:00Z")
+    as_of = datetime(2026, 12, 2, 1, 0, tzinfo=UTC)
+    payload = f.forecast_record(
+        output=output, as_of=as_of, started_at=as_of, finished_at=as_of + timedelta(seconds=40)
+    )
     ForecastRecord.model_validate(payload)
 
 
@@ -254,6 +257,12 @@ def test_run_needs_an_experiment_label() -> None:
     del payload["condition"]
     with pytest.raises(ValidationError, match="condition"):
         ForecastRecord.model_validate(payload)
+
+
+def test_run_cannot_be_dated_after_it_started() -> None:
+    ForecastRecord.model_validate(f.forecast_record(as_of=f.AS_OF, started_at=f.AS_OF))
+    with pytest.raises(ValidationError, match="as_of cannot be later"):
+        ForecastRecord.model_validate(f.forecast_record(as_of=f.AS_OF + timedelta(seconds=1)))
 
 
 def test_run_cannot_finish_before_it_starts() -> None:

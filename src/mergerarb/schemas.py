@@ -301,7 +301,9 @@ class _RunRecord(_Frozen):
     finished_at: AwareDatetime
 
     @model_validator(mode="after")
-    def _finished_after_started(self) -> Self:
+    def _times_in_order(self) -> Self:
+        if self.as_of > self.started_at:
+            raise ValueError("as_of cannot be later than started_at")
         if self.finished_at < self.started_at:
             raise ValueError("finished_at cannot be earlier than started_at")
         return self
