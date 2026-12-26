@@ -209,6 +209,17 @@ def test_probabilities_must_be_between_zero_and_one() -> None:
         OutcomeProbabilities.model_validate({"close": 1.2, "terminate": -0.2})
 
 
+@pytest.mark.parametrize("field", ["claim_id", "statement", "quote"])
+def test_blank_claim_text_is_rejected(field: str) -> None:
+    with pytest.raises(ValidationError, match="at least"):
+        Claim.model_validate(f.claim() | {field: " " * 12})
+
+
+def test_surrounding_whitespace_is_stripped() -> None:
+    claim = Claim.model_validate(f.claim() | {"claim_id": " c1 ", "quote": f"\n{f.QUOTE}  "})
+    assert (claim.claim_id, claim.quote) == ("c1", f.QUOTE)
+
+
 def test_claim_ids_must_be_unique() -> None:
     with pytest.raises(ValidationError, match="unique"):
         ForecastOutput.model_validate(f.forecast_output(claims=[f.claim("c1"), f.claim("c1")]))

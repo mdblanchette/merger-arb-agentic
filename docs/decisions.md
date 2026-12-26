@@ -65,6 +65,9 @@ Every verdict except `not_found` must cite a document and a quote. A checking bu
 ### Unknown fields are errors
 Pydantic ignores unknown fields by default. A misspelled `target_termination_fee` would vanish, and the deal card would wrongly say there is no fee.
 
+### Text is stripped before it is checked
+Spaces at the start and end of any text field are removed first, so a blank quote fails the length check and " c1 " still matches claim `c1`. Spacing inside the text is left alone.
+
 ### Labels forgive formatting but not meaning
 "Financing" and "shareholder vote" are accepted as `financing` and `shareholder_vote`. "Funding" is rejected, because guessing what a model meant would hide mistakes. Each cleanup is logged.
 This replaced an earlier rule that required an exact match, which would have spent retries on capital letters.

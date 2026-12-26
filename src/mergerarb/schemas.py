@@ -69,7 +69,7 @@ def _eastern_date(moment: datetime) -> date:
 
 
 class _Frozen(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", str_strip_whitespace=True)
 
 
 class _Label(StrEnum):
