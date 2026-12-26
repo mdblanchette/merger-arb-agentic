@@ -170,6 +170,7 @@ def test_card_cannot_be_replaced(store: SnapshotStore) -> None:
         ("Holders receive $45.10 in cash.", "Holders receive $45", False),
         ("The fee is $240,000,000 in total.", "000,000 in total", False),
         ("It has uncommitted debt financing.", "committed debt financing", False),
+        ("Closing is conditional on a vote.", "Closing is condition", False),
         ("Financing is committed.", "financing is committed", False),
         ("Financing is committed.", "Financing is committed", True),
     ],
