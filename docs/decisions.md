@@ -62,6 +62,10 @@ Every deal ends one way or the other, so the outcomes never overlap, and they ma
 This replaced three outcomes (close, terminate, revise). A revised deal still goes on to close or terminate, so its odds were ambiguous. Raised and cut bids also shared one bucket despite opposite payoffs.
 **Cost:** the odds don't show a likely price change. It appears only in the claims and rationale.
 
+### A deal lost to a rival bidder counts as terminated
+The forecast is about one agreement with one buyer. If a rival outbids that buyer, the agreement ends, and the rival's offer is a new deal with its own ID. The reason for the ending is to be recorded with the outcome label. *Planned.*
+**Cost:** shareholders gain in this case, so a `terminate` label does not always mean a loss.
+
 ### Odds that don't sum to 1 are rejected, not rescaled
 Rescaling would hide how often a model gets it wrong.
 **Cost:** an occasional retry.
