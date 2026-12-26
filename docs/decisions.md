@@ -47,6 +47,9 @@ Pydantic turns a float into a `Decimal` without complaint, which hides any round
 ### Agent outputs are separate from run records
 A model returns only its odds, claims and rationale. The harness records the as-of time, model name, prompt version, documents seen and token counts. A model therefore can't set its own date, and a claim citing a document it wasn't shown is rejected.
 
+### Every run states its experiment label
+`condition` has no default. If it fell back to `clean`, a corrupted run with a forgotten label would join the clean baseline unnoticed.
+
 ### Every claim carries an exact quote
 Claims are the link between the pieces: the checker verifies them and the experiment corrupts the facts behind them. Checking that each quote really appears in the cited document is *planned* with the snapshot store.
 

@@ -288,7 +288,7 @@ class _RunRecord(_Frozen):
     run_id: Annotated[str, Field(min_length=1, max_length=64)]
     deal_id: DealId
     as_of: AwareDatetime
-    condition: Annotated[str, Field(pattern=r"^[a-z0-9_:\-]{1,64}$")] = "clean"
+    condition: Annotated[str, Field(pattern=r"^[a-z0-9_:\-]{1,64}$")]
     """Experiment label, such as clean, placebo or corrupt:financing:false."""
     model_id: ShortText
     """Exact model name the provider reported for this response, not an alias."""

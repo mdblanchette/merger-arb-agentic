@@ -249,6 +249,13 @@ def test_expected_close_check_uses_the_eastern_date() -> None:
     ForecastRecord.model_validate(payload)
 
 
+def test_run_needs_an_experiment_label() -> None:
+    payload = f.forecast_record()
+    del payload["condition"]
+    with pytest.raises(ValidationError, match="condition"):
+        ForecastRecord.model_validate(payload)
+
+
 def test_run_cannot_finish_before_it_starts() -> None:
     payload = f.forecast_record(finished_at=f.AS_OF - timedelta(seconds=1))
     with pytest.raises(ValidationError, match="finished_at"):
