@@ -15,6 +15,11 @@ A few months of paper profit says little about skill. Forecasts will be compared
 ### Two agents in the live system
 A forecaster estimates the odds, and a checker verifies the facts behind them. More agents are added only if evaluation shows they help. Both run today with fake models; real ones are *planned*.
 
+### Test an agent that drafts deal cards
+A drafting agent would cut the wait between receiving a filing and being able to run the deal. It will draft the first ten hand-made cards, which are finished before anyone sees its drafts, with an exact quote for each term. Results are compared field by field, with wrong and missing values counted separately. In live use a person approves its cards until the results show which fields can be trusted. *Planned,* after the ten cards are made.
+The main experiment keeps using hand-checked cards, so a card error can't be mistaken for the effect of a corrupted fact. A follow-up could corrupt a document and trace the error through the card, the forecast and the check.
+**Cost:** ten deals can expose obvious weaknesses but can't prove the agent is reliable.
+
 ### Models never touch orders
 Plain code turns a forecast into a position and applies the limits, so the risk rules can be tested and cannot be talked around. *Planned.*
 
