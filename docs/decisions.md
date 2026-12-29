@@ -20,6 +20,10 @@ A drafting agent would cut the wait between receiving a filing and being able to
 The main experiment keeps using hand-checked cards, so a card error can't be mistaken for the effect of a corrupted fact. A follow-up could corrupt a document and trace the error through the card, the forecast and the check.
 **Cost:** ten deals can expose obvious weaknesses but can't prove the agent is reliable.
 
+### Keep the way open for paper trading with no person involved
+A paper account may later run on agent-drafted cards that nobody approves. Each card would then record whether a person or an agent approved it, and each run would state which it accepts. Those results are kept apart from results that used hand-checked cards. Orders and risk limits stay in plain code. *Planned.*
+**Cost:** a wrong card can lead to a wrong paper trade with nobody to catch it.
+
 ### Models never touch orders
 Plain code turns a forecast into a position and applies the limits, so the risk rules can be tested and cannot be talked around. *Planned.*
 
@@ -131,7 +135,8 @@ A run stops before calling a model if the card isn't marked `human_verified`, si
 Invalid JSON, invented quotes and unseen documents raise an error, and nothing is saved. Retrying, and keeping a record of failed answers, are *planned* for when a real model is used.
 
 ### Claims are checked in the order listed
-With a budget of three, the first three claims are checked. This is a placeholder: which claims to check is something the experiment should compare.
+With a budget of three, the first three claims are checked. This is a placeholder. The experiment will compare it with a random pick, a simple rule such as antitrust and financing first, and an agent that chooses from the list of claims without opening any documents. Every method gets the same token budget, and the choosing agent's own tokens count toward it. *Planned.*
+Reading documents may cost more than judging claims, so tokens spent on each are worth measuring too.
 
 ### A budget of zero still saves a record
 No model is called, and the model name is recorded as `not-called`. The empty record shows that skipping the check was a choice, not a crash.
