@@ -1,8 +1,25 @@
 # mergerarb
 
-A merger-arbitrage system that paper trades live cash deals using LLM agents, plus an experiment on what happens when those agents are fed bad information.
+LLM agents that forecast whether announced cash mergers will close. The project has two goals: paper trade live deals, and measure what happens when the agents are given false information.
 
-Work in progress.
+Work in progress. There are no forecasting or trading results yet.
+
+## Status
+
+Working today:
+
+- A snapshot store that shows each run only what had been received by its date.
+- A forecaster and a checker that look things up through read-only tools. Every quote they cite is checked against its source.
+- One made-up deal that runs from start to finish with fake models.
+
+Planned:
+
+- Downloading filings from SEC EDGAR.
+- Real models as forecaster and checker.
+- The false-information experiment, starting with a 30-deal pilot.
+- Paper trading, with results counted after all costs.
+
+[Design decisions](docs/decisions.md) gives the reasons behind each choice.
 
 ## Try it
 
