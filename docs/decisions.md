@@ -12,6 +12,10 @@ Deals have a known price, a public paper trail and a clear outcome, so forecasts
 A few months of paper profit says little about skill. Forecasts will be compared with the odds implied by the market price and with a simple baseline model. *Planned.*
 **Cost:** a less eye-catching headline than a return figure.
 
+### Count paper results after all costs
+Commissions, slippage, model and API use, data and hosting come off the paper account from its first trade. Returns are compared with holding Treasury bills over the same period, since each trade ties up money until the deal closes. Merger spreads are small enough for these costs to erase. Real money is considered only much later, if results hold up after all of them. *Planned.* Runs already record their model and token counts, so API costs can be worked out afterwards.
+**Cost:** API and hosting costs barely change with trade size, so they look large on a small account. They are reported separately from trading costs.
+
 ### Two agents in the live system
 A forecaster estimates the odds, and a checker verifies the facts behind them. More agents are added only if evaluation shows they help. Both run today with fake models; real ones are *planned*.
 
